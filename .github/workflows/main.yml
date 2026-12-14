@@ -42,6 +42,13 @@ jobs:
       - name: Dot-matrix fonts
         run: python tools/make_dotfont.py tools/5x7.bdf build/fonts
 
+      - name: Download archive from release src
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p apk
+          gh release download src --repo "${{ github.repository }}" --dir apk --clobber || echo "no release src"
+
       - name: Unzip + input APK
         env:
           GH_TOKEN: ${{ github.token }}
