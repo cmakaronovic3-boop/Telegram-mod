@@ -1,10 +1,10 @@
-name: Build Telegram Dot
+name: Build Telegram Dots
 
 on:
   workflow_dispatch:
     inputs:
       accent:
-        description: "Акцентный цвет HEX без # (кнопки, ссылки, счётчики)"
+        description: "Accent HEX without # (buttons, links, counters)"
         default: "FF3B30"
   push:
     paths: ["apk/**", "tools/**", ".github/workflows/main.yml"]
@@ -39,7 +39,7 @@ jobs:
           curl -fsSL -o build/apktool.jar "https://github.com/iBotPeaches/Apktool/releases/download/v${APKTOOL_VERSION}/apktool_${APKTOOL_VERSION}.jar"
           curl -fsSL -o build/uber.jar "https://github.com/patrickfav/uber-apk-signer/releases/download/v${SIGNER_VERSION}/uber-apk-signer-${SIGNER_VERSION}.jar"
 
-      - name: Dot-matrix fonts (5x7, round dots)
+      - name: Dot-matrix fonts
         run: python tools/make_dotfont.py tools/5x7.bdf build/fonts
 
       - name: Unzip + input APK
@@ -57,7 +57,7 @@ jobs:
           n=$(find build/in -name '*.apk' | wc -l)
           echo "Found $n apk:"; ls -la build/in
           if [ "$n" -eq 0 ]; then
-            echo "::error::В папке apk/ нет ни .apk, ни .zip/.apks/.xapk"; exit 1
+            echo "::error::No apk or zip in apk/ folder"; exit 1
           fi
           if [ "$n" -gt 1 ]; then
             gh release download --repo REAndroid/APKEditor --pattern 'APKEditor-*.jar' --dir build --clobber
@@ -66,15 +66,33 @@ jobs:
             cp "$(find build/in -name '*.apk')" build/input.apk
           fi
 
-      - name: Unpack (apktool d)
+      - name: Unpack
         run: java -jar build/apktool.jar d -r -f build/input.apk -o build/unpacked
 
-      - name: Patch (fonts + black theme)
+      - name: Patch fonts and black theme
         run: python tools/patch.py build/unpacked build/fonts "${{ github.event.inputs.accent || 'FF3B30' }}"
 
       - name: Build
         run: java -jar build/apktool.jar b build/unpacked -o build/patched.apk
 
-      - name: Sign + zipalign
+      - name: Sign
         env:
-          KS_B64: ${{ secrets.KEYS
+          KS_B64: ${{ secrets.KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.KEYSTORE_PASS }}
+          KS_ALIAS: ${{ secrets.KEYSTORE_ALIAS }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > build/release.jks
+            java -jar build/uber.jar -a build/patched.apk --allowResign -o build/signed \
+              --ks build/release.jks --ksAlias "$KS_ALIAS" --ksPass "$KS_PASS" --ksKeyPass "$KS_PASS"
+          else
+            java -jar build/uber.jar -a build/patched.apk --allowResign -o build/signed
+          fi
+          mv build/signed/*-aligned-*.apk build/telegram-dots.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: telegram-dots-apk
+          path: build/telegram-dots.apk
+          retention-days: 30
+          
