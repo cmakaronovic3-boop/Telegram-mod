@@ -46,19 +46,24 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -e
+          shopt -s nocaseglob nullglob globstar
           mkdir -p build/in build/zip
-          cp apk/*.apk build/in/ 2>/dev/null || true
-          for z in apk/*.zip apk/*.apks apk/*.xapk; do
-            [ -f "$z" ] && unzip -o -q "$z" -d build/zip
+          for f in apk/**/*.apk; do cp "$f" build/in/; done
+          for z in apk/**/*.zip apk/**/*.apks apk/**/*.xapk; do
+            unzip -o -q "$z" -d build/zip
           done
-          find build/zip -name '*.apk' -exec cp {} build/in/ \; || true
-          ls -la build/in
-          n=$(ls build/in/*.apk | wc -l)
+          for f in build/zip/**/*.apk; do cp "$f" build/in/; done
+          n=$(find build/in -name '*.apk' | wc -l)
+          echo "Found $n apk:"; ls -la build/in
+          if [ "$n" -eq 0 ]; then
+            echo "::error::В папке apk/ нет ни .apk, ни .zip/.apks/.xapk"; exit 1
+          fi
           if [ "$n" -gt 1 ]; then
             gh release download --repo REAndroid/APKEditor --pattern 'APKEditor-*.jar' --dir build --clobber
             java -jar build/APKEditor-*.jar m -i build/in -o build/input.apk
           else
-            cp build/in/*.apk build/input.apk
+            cp "$(find build/in -name '*.apk')" build/input.apk
           fi
 
       - name: Unpack (apktool d)
@@ -72,30 +77,4 @@ jobs:
 
       - name: Sign + zipalign
         env:
-          KS_B64: ${{ secrets.KEYSTORE_B64 }}
-          KS_PASS: ${{ secrets.KEYSTORE_PASS }}
-          KS_ALIAS: ${{ secrets.KEYSTORE_ALIAS }}
-        run: |
-          if [ -n "$KS_B64" ]; then
-            echo "$KS_B64" | base64 -d > build/release.jks
-            java -jar build/uber.jar -a build/patched.apk --allowResign -o build/signed \
-              --ks build/release.jks --ksAlias "$KS_ALIAS" --ksPass "$KS_PASS" --ksKeyPass "$KS_PASS"
-          else
-            java -jar build/uber.jar -a build/patched.apk --allowResign -o build/signed
-          fi
-          mv build/signed/*-aligned-*.apk build/telegram-dots.apk
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: telegram-dots-apk
-          path: build/telegram-dots.apk
-          retention-days: 30
-
-      - name: Unpacked assets (fonts + themes) for inspection
-        uses: actions/upload-artifact@v4
-        with:
-          name: unpacked-assets
-          path: |
-            build/unpacked/assets/fonts
-            build/unpacked/assets/*.attheme
-          retention-days: 7
+          KS_B64: ${{ secrets.KEYS
