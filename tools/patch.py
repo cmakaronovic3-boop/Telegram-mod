@@ -5,6 +5,7 @@ Usage: patch.py DECODED_DIR FONTS_DIR [ACCENT_HEX]
 import colorsys, glob, os, re, shutil, sys
 
 root, fonts, accent_hex = sys.argv[1], sys.argv[2], (sys.argv[3] if len(sys.argv) > 3 else "FF3B30")
+MODE = sys.argv[4] if len(sys.argv) > 4 else "full"   # full | assets (no smali changes)
 ACCENT = tuple(int(accent_hex[i:i + 2], 16) for i in (0, 2, 4))
 
 # ---------------------------------------------------------------- 1. fonts
@@ -79,6 +80,9 @@ for name in ("night", "darkblue", "day", "arctic", "bluebubbles"):
 print("themes rewritten:", len(lines_out), "keys")
 
 # ---------------------------------------------------------------- 3. Typeface.DEFAULT -> dot font
+if MODE == "assets":
+    print("mode=assets: smali not touched")
+    sys.exit(0)
 loader_cls = loader_m = None
 for f in glob.glob(os.path.join(root, "smali*", "**", "*.smali"), recursive=True):
     t = open(f, encoding="utf-8").read()

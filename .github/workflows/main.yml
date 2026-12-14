@@ -6,6 +6,11 @@ on:
       accent:
         description: "Accent HEX without # (buttons, links, counters)"
         default: "FF3B30"
+      mode:
+        description: "full = шрифты+тема+Typeface; assets = только шрифты/тема (без smali); repack = APK без правок (диагностика)"
+        type: choice
+        default: full
+        options: [full, assets, repack]
   push:
     paths: ["apk/**", "tools/**", ".github/workflows/main.yml"]
 
@@ -87,7 +92,11 @@ jobs:
         run: java -jar build/apktool.jar d -r -f build/input.apk -o build/unpacked
 
       - name: Patch fonts and black theme
-        run: python tools/patch.py build/unpacked build/fonts "${{ github.event.inputs.accent || 'FF3B30' }}"
+        if: ${{ (github.event.inputs.mode || 'full') != 'repack' }}
+        env:
+          ACCENT: ${{ github.event.inputs.accent || 'FF3B30' }}
+          MODE: ${{ github.event.inputs.mode || 'full' }}
+        run: python tools/patch.py build/unpacked build/fonts "$ACCENT" "$MODE"
 
       - name: Build
         run: java -jar build/apktool.jar b build/unpacked -o build/patched.apk
@@ -109,7 +118,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: telegram-dots-apk
+          name: telegram-dots-apk${{ (github.event.inputs.mode || 'full') != 'full' && format('-{0}', github.event.inputs.mode) || '' }}
           path: build/telegram-dots.apk
           retention-days: 30
           
