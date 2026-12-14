@@ -116,6 +116,9 @@ jobs:
           fi
           mv build/signed/*-aligned-*.apk build/telegram-dots.apk
 
+      - name: Compare original and rebuilt APK (diagnostics)
+        run: python tools/compare_apk.py build/input.apk build/telegram-dots.apk
+
       - uses: actions/upload-artifact@v4
         with:
           name: telegram-dots-apk${{ (github.event.inputs.mode || 'full') != 'full' && format('-{0}', github.event.inputs.mode) || '' }}
