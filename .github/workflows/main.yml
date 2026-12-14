@@ -49,6 +49,16 @@ jobs:
           mkdir -p apk
           gh release download src --repo "${{ github.repository }}" --dir apk --clobber || echo "no release src"
 
+      - name: Download Telegram APK from telegram.org (if nothing provided)
+        run: |
+          shopt -s nocaseglob nullglob globstar
+          files=(apk/**/*.apk apk/**/*.zip apk/**/*.apks apk/**/*.xapk)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "No local APK, downloading from telegram.org"
+            curl -fsSL -A "Mozilla/5.0" -o apk/telegram.apk "https://telegram.org/dl/android/apk"
+            ls -la apk/telegram.apk
+          fi
+
       - name: Unzip + input APK
         env:
           GH_TOKEN: ${{ github.token }}
