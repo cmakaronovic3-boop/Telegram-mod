@@ -91,12 +91,16 @@ jobs:
       - name: Unpack
         run: java -jar build/apktool.jar d -r -f build/input.apk -o build/unpacked
 
-      - name: Find API id/hash in smali (diagnostics)
+      - name: Own API id/hash (only if secrets API_ID and API_HASH are set)
+        env:
+          API_ID: ${{ secrets.API_ID }}
+          API_HASH: ${{ secrets.API_HASH }}
         run: |
-          grep -rn "014b35b6184100b085b0d0572f9b5103" build/unpacked/smali* | head -5 || true
-          f=$(grep -rl "014b35b6184100b085b0d0572f9b5103" build/unpacked/smali* | head -1)
-          echo "FILE: $f"
-          [ -n "$f" ] && grep -n -E "APP_ID|APP_HASH|0x4$|014b35b6" "$f" | head -30 || true
+          if [ -n "$API_ID" ] && [ -n "$API_HASH" ]; then
+            python tools/set_api.py build/unpacked "$API_ID" "$API_HASH"
+          else
+            echo "API_ID/API_HASH secrets not set, keeping official ones"
+          fi
 
       - name: Patch fonts and black theme
         if: ${{ (github.event.inputs.mode || 'full') != 'repack' }}
